@@ -16,7 +16,7 @@ import { supabase } from "@/lib/supabase";
 
 export default function MediatorPortalPage() {
   const [mediatorCode, setMediatorCode] = useState("");
-  const [loggedInCode, setLoggedInCode] = useState("");
+  const [mediatorInfo, setMediatorInfo] = useState<any>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -27,32 +27,48 @@ export default function MediatorPortalPage() {
     if (!cleanCode) return;
 
     setLoading(true);
-    const { data, error } = await supabase
+    const { data: medData, error: medErr } = await supabase
+      .from("mediators")
+      .select("*")
+      .ilike("code", cleanCode)
+      .single();
+
+    if (medErr || !medData) {
+      alert("Invalid Mediator Code. Contact Admin to get registered.");
+      setLoading(false);
+      return;
+    }
+
+    if (!medData.is_active) {
+      alert("This Mediator account is currently disabled.");
+      setLoading(false);
+      return;
+    }
+
+    const { data: orderData } = await supabase
       .from("orders")
       .select("*")
       .ilike("mediator_code", cleanCode)
       .order("created_at", { ascending: false });
 
-    if (error) {
-      alert("Error fetching mediator orders: " + error.message);
-    } else {
-      setOrders(data || []);
-      setLoggedInCode(cleanCode);
-    }
+    setMediatorInfo(medData);
+    setOrders(orderData || []);
     setLoading(false);
   };
 
   const copyCode = () => {
-    navigator.clipboard.writeText(loggedInCode);
+    if (!mediatorInfo) return;
+    navigator.clipboard.writeText(mediatorInfo.code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
   const totalOrders = orders.length;
   const paidOrders = orders.filter((o) => o.status === "Refund Paid").length;
-  const pendingOrders = totalOrders - paidOrders;
+  const totalCommission =
+    paidOrders * (Number(mediatorInfo?.commission_per_order) || 0);
 
-  if (!loggedInCode) {
+  if (!mediatorInfo) {
     return (
       <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <div className="max-w-sm w-full bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-5">
@@ -68,7 +84,7 @@ export default function MediatorPortalPage() {
                 Mediator Login
               </h1>
               <p className="text-xs text-slate-500">
-                Track your referred orders & payouts
+                Track your referred orders & earnings
               </p>
             </div>
           </div>
@@ -79,7 +95,7 @@ export default function MediatorPortalPage() {
             </div>
             <input
               required
-              placeholder="Enter Mediator Code (e.g. MED101)"
+              placeholder="Enter Registered Code (e.g. MED101)"
               value={mediatorCode}
               onChange={(e) => setMediatorCode(e.target.value)}
               className="w-full p-3.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-center text-sm font-semibold uppercase tracking-wider"
@@ -93,7 +109,7 @@ export default function MediatorPortalPage() {
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <>
-                  <Search className="w-4 h-4" /> View My Orders
+                  <Search className="w-4 h-4" /> Access Dashboard
                 </>
               )}
             </button>
@@ -106,11 +122,10 @@ export default function MediatorPortalPage() {
   return (
     <main className="min-h-screen bg-slate-50 py-8 px-4 flex justify-center">
       <div className="w-full max-w-xl bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-5 h-fit">
-        {/* Header */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setLoggedInCode("")}
+              onClick={() => setMediatorInfo(null)}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200"
             >
               <ArrowLeft className="w-4 h-4 text-slate-700" />
@@ -118,8 +133,11 @@ export default function MediatorPortalPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold text-slate-900">
-                  {loggedInCode}
+                  {mediatorInfo.name}
                 </h1>
+                <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                  {mediatorInfo.code}
+                </span>
                 <button
                   onClick={copyCode}
                   className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600"
@@ -132,7 +150,9 @@ export default function MediatorPortalPage() {
                   )}
                 </button>
               </div>
-              <p className="text-xs text-slate-500">Mediator Dashboard</p>
+              <p className="text-xs text-slate-500">
+                Commission Rate: ₹{mediatorInfo.commission_per_order} per completed order
+              </p>
             </div>
           </div>
           <Link
@@ -143,27 +163,24 @@ export default function MediatorPortalPage() {
           </Link>
         </div>
 
-        {/* Summary Stats */}
         <div className="grid grid-cols-3 gap-2.5 text-center">
           <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200">
             <p className="text-[11px] text-slate-500">Total Referrals</p>
             <p className="text-lg font-bold text-slate-900">{totalOrders}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
-            <p className="text-[11px] text-emerald-700">Refund Paid</p>
-            <p className="text-lg font-bold text-emerald-700">{paidOrders}</p>
+          <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-200">
+            <p className="text-[11px] text-blue-700">Paid Orders</p>
+            <p className="text-lg font-bold text-blue-700">{paidOrders}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200">
-            <p className="text-[11px] text-amber-700">In Progress</p>
-            <p className="text-lg font-bold text-amber-700">{pendingOrders}</p>
+          <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+            <p className="text-[11px] text-emerald-700">Total Earned</p>
+            <p className="text-lg font-bold text-emerald-700">₹{totalCommission}</p>
           </div>
         </div>
 
-        {/* Referred Orders List */}
         {orders.length === 0 ? (
           <div className="text-center py-8 text-xs text-slate-500 bg-slate-50 rounded-2xl border border-slate-200">
-            No orders found with Mediator Code <strong>{loggedInCode}</strong>{" "}
-            yet. Ask your buyers to enter this code in the Order Form!
+            No orders found with code <strong>{mediatorInfo.code}</strong> yet.
           </div>
         ) : (
           <div className="space-y-3">

@@ -10,15 +10,17 @@ import {
   Plus,
   Trash2,
   Loader2,
+  Users,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function AdminDashboardPage() {
   const [pin, setPin] = useState("");
   const [authenticated, setAuthenticated] = useState(false);
-  const [tab, setTab] = useState<"orders" | "deals">("orders");
+  const [tab, setTab] = useState<"orders" | "deals" | "mediators">("orders");
   const [orders, setOrders] = useState<any[]>([]);
   const [deals, setDeals] = useState<any[]>([]);
+  const [mediators, setMediators] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
 
   const [newDeal, setNewDeal] = useState({
@@ -29,9 +31,16 @@ export default function AdminDashboardPage() {
     deal_link: "",
   });
 
+  const [newMediator, setNewMediator] = useState({
+    code: "",
+    name: "",
+    phone: "",
+    commission_per_order: "",
+  });
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (pin === (process.env.NEXT_PUBLIC_ADMIN_PIN || "2580")) {
+    if (pin === (process.env.NEXT_PUBLIC_ADMIN_PIN || "25852")) {
       setAuthenticated(true);
       loadData();
     } else {
@@ -41,17 +50,15 @@ export default function AdminDashboardPage() {
 
   const loadData = async () => {
     setLoading(true);
-    const { data: ordersData } = await supabase
-      .from("orders")
-      .select("*")
-      .order("created_at", { ascending: false });
-    const { data: dealsData } = await supabase
-      .from("deals")
-      .select("*")
-      .order("created_at", { ascending: false });
+    const [ordersRes, dealsRes, mediatorsRes] = await Promise.all([
+      supabase.from("orders").select("*").order("created_at", { ascending: false }),
+      supabase.from("deals").select("*").order("created_at", { ascending: false }),
+      supabase.from("mediators").select("*").order("created_at", { ascending: false }),
+    ]);
 
-    setOrders(ordersData || []);
-    setDeals(dealsData || []);
+    setOrders(ordersRes.data || []);
+    setDeals(dealsRes.data || []);
+    setMediators(mediatorsRes.data || []);
     setLoading(false);
   };
 
@@ -87,6 +94,35 @@ export default function AdminDashboardPage() {
     loadData();
   };
 
+  const handleAddMediator = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const { error } = await supabase.from("mediators").insert([
+      {
+        code: newMediator.code.trim().toUpperCase(),
+        name: newMediator.name.trim(),
+        phone: newMediator.phone.trim(),
+        commission_per_order: Number(newMediator.commission_per_order) || 0,
+        is_active: true,
+      },
+    ]);
+    if (error) {
+      alert("Error adding mediator: " + error.message);
+      return;
+    }
+    setNewMediator({ code: "", name: "", phone: "", commission_per_order: "" });
+    loadData();
+  };
+
+  const toggleMediatorStatus = async (id: string, currentStatus: boolean) => {
+    await supabase.from("mediators").update({ is_active: !currentStatus }).eq("id", id);
+    loadData();
+  };
+
+  const deleteMediator = async (id: string) => {
+    await supabase.from("mediators").delete().eq("id", id);
+    loadData();
+  };
+
   if (!authenticated) {
     return (
       <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
@@ -119,14 +155,14 @@ export default function AdminDashboardPage() {
   return (
     <main className="min-h-screen bg-slate-50 py-8 px-4 flex justify-center">
       <div className="w-full max-w-2xl bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <Link href="/" className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200">
               <ArrowLeft className="w-4 h-4 text-slate-700" />
             </Link>
             <h1 className="text-lg font-bold text-slate-900">Admin Panel</h1>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <button
               onClick={() => setTab("orders")}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
@@ -146,6 +182,16 @@ export default function AdminDashboardPage() {
               }`}
             >
               Deals ({deals.length})
+            </button>
+            <button
+              onClick={() => setTab("mediators")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                tab === "mediators"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Mediators ({mediators.length})
             </button>
           </div>
         </div>
@@ -175,7 +221,7 @@ export default function AdminDashboardPage() {
                       <span className="font-semibold text-indigo-700">{o.upi_id}</span>
                     </p>
                     {o.mediator_code && (
-                      <p className="text-[11px] text-amber-700">
+                      <p className="text-[11px] font-semibold text-amber-700">
                         Mediator: {o.mediator_code}
                       </p>
                     )}
@@ -231,7 +277,7 @@ export default function AdminDashboardPage() {
               </div>
             ))}
           </div>
-        ) : (
+        ) : tab === "deals" ? (
           <div className="space-y-5">
             <form
               onSubmit={handleAddDeal}
@@ -316,6 +362,130 @@ export default function AdminDashboardPage() {
                   </button>
                 </div>
               ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <form
+              onSubmit={handleAddMediator}
+              className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs"
+            >
+              <h3 className="font-bold text-slate-800 flex items-center gap-1.5">
+                <Users className="w-4 h-4 text-amber-600" /> Register New Mediator
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  required
+                  placeholder="Mediator Code (e.g. MED101)"
+                  value={newMediator.code}
+                  onChange={(e) =>
+                    setNewMediator({ ...newMediator, code: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white uppercase"
+                />
+                <input
+                  required
+                  placeholder="Mediator Full Name"
+                  value={newMediator.name}
+                  onChange={(e) =>
+                    setNewMediator({ ...newMediator, name: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+                <input
+                  required
+                  type="tel"
+                  placeholder="WhatsApp Number"
+                  value={newMediator.phone}
+                  onChange={(e) =>
+                    setNewMediator({ ...newMediator, phone: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+                <input
+                  required
+                  type="number"
+                  placeholder="Commission / Order (₹)"
+                  value={newMediator.commission_per_order}
+                  onChange={(e) =>
+                    setNewMediator({
+                      ...newMediator,
+                      commission_per_order: e.target.value,
+                    })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-amber-600 text-white font-semibold flex items-center justify-center gap-1.5 hover:bg-amber-700"
+              >
+                <Plus className="w-4 h-4" /> Add Mediator
+              </button>
+            </form>
+
+            <div className="space-y-2.5">
+              {mediators.map((m) => {
+                const refOrders = orders.filter(
+                  (o) =>
+                    (o.mediator_code || "").toUpperCase() ===
+                    m.code.toUpperCase()
+                );
+                const paidCount = refOrders.filter(
+                  (o) => o.status === "Refund Paid"
+                ).length;
+                const totalEarned = paidCount * (Number(m.commission_per_order) || 0);
+
+                return (
+                  <div
+                    key={m.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-800">
+                            {m.code}
+                          </span>
+                          <span className="font-bold text-slate-900">
+                            {m.name}
+                          </span>
+                        </div>
+                        <p className="text-slate-500 mt-1">
+                          Phone: {m.phone} · Rate: ₹{m.commission_per_order}/order
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => toggleMediatorStatus(m.id, m.is_active)}
+                          className={`px-2.5 py-1 rounded-full font-bold ${
+                            m.is_active
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-200 text-slate-600"
+                          }`}
+                        >
+                          {m.is_active ? "Active" : "Disabled"}
+                        </button>
+                        <button
+                          onClick={() => deleteMediator(m.id)}
+                          className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-between pt-2 border-t border-slate-200 text-[11px] text-slate-600">
+                      <span>
+                        Referrals: <strong>{refOrders.length}</strong> ({paidCount} Paid)
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        Commission Earned: ₹{totalEarned}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
