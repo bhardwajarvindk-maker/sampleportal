@@ -167,7 +167,8 @@ export default function AdminDashboardPage() {
                       {o.buyer_name} ({o.buyer_phone})
                     </p>
                     <p className="text-slate-500">
-                      Order ID: <span className="font-mono text-slate-800">{o.order_id}</span>
+                      Order ID:{" "}
+                      <span className="font-mono text-slate-800">{o.order_id}</span>
                     </p>
                     <p className="text-slate-600">
                       {o.deal_name} · <strong>₹{o.order_amount}</strong> · UPI:{" "}
@@ -184,7 +185,6 @@ export default function AdminDashboardPage() {
                   </span>
                 </div>
 
-                {/* Screenshot Links */}
                 <div className="flex gap-3 pt-1">
                   {o.order_screenshot_url && (
                     <a
@@ -208,7 +208,6 @@ export default function AdminDashboardPage() {
                   )}
                 </div>
 
-                {/* Quick Status Buttons */}
                 <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
                   <button
                     onClick={() => updateOrderStatus(o.id, "Approved")}
@@ -234,7 +233,6 @@ export default function AdminDashboardPage() {
           </div>
         ) : (
           <div className="space-y-5">
-            {/* Add New Deal Form */}
             <form
               onSubmit={handleAddDeal}
               className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs"
@@ -273,42 +271,55 @@ export default function AdminDashboardPage() {
                   placeholder="Refund Amount (₹)"
                   value={newDeal.refund_amount}
                   onChange={(e) =>
-setNewDeal({ ...newDeal, refund_amount: e.target.value })
-}
-className="p-2.5 rounded-xl border border-slate-200 bg-white"
-/>
+                    setNewDeal({ ...newDeal, refund_amount: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+              </div>
+              <input
+                required
+                type="url"
+                placeholder="Product Buy Link (https://...)"
+                value={newDeal.deal_link}
+                onChange={(e) =>
+                  setNewDeal({ ...newDeal, deal_link: e.target.value })
+                }
+                className="w-full p-2.5 rounded-xl border border-slate-200 bg-white"
+              />
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-indigo-600 text-white font-semibold flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" /> Publish Deal
+              </button>
+            </form>
 
-<input
-required
-type="url"
-placeholder="Product Buy Link (https://...)"
-value={newDeal.deal_link}
-onChange={(e) =>
-setNewDeal({ ...newDeal, deal_link: e.target.value })
-}
-className="w-full p-2.5 rounded-xl border border-slate-200 bg-white"
-/>
-
- Publish Deal
-
-{/* Existing Deals List */}
-
-{deals.map((d) => (
-
-{d.title} ({d.platform})
-Price: ₹{d.deal_price} · Refund: ₹{d.refund_amount}
-<button
-onClick={() => deleteDeal(d.id)}
-className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
->
-
-
-
-))}
-
-
-)}
-
-
-);
+            <div className="space-y-2.5">
+              {deals.map((d) => (
+                <div
+                  key={d.id}
+                  className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      {d.title} ({d.platform})
+                    </p>
+                    <p className="text-slate-500">
+                      Price: ₹{d.deal_price} · Refund: ₹{d.refund_amount}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => deleteDeal(d.id)}
+                    className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </main>
+  );
 }
