@@ -1,0 +1,314 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Lock,
+  CheckCircle,
+  ExternalLink,
+  Plus,
+  Trash2,
+  Loader2,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+export default function AdminDashboardPage() {
+  const [pin, setPin] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
+  const [tab, setTab] = useState<"orders" | "deals">("orders");
+  const [orders, setOrders] = useState<any[]>([]);
+  const [deals, setDeals] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const [newDeal, setNewDeal] = useState({
+    title: "",
+    platform: "Amazon",
+    deal_price: "",
+    refund_amount: "",
+    deal_link: "",
+  });
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pin === (process.env.NEXT_PUBLIC_ADMIN_PIN || "2580")) {
+      setAuthenticated(true);
+      loadData();
+    } else {
+      alert("Incorrect Admin PIN");
+    }
+  };
+
+  const loadData = async () => {
+    setLoading(true);
+    const { data: ordersData } = await supabase
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+    const { data: dealsData } = await supabase
+      .from("deals")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    setOrders(ordersData || []);
+    setDeals(dealsData || []);
+    setLoading(false);
+  };
+
+  const updateOrderStatus = async (id: string, status: string) => {
+    await supabase.from("orders").update({ status }).eq("id", id);
+    loadData();
+  };
+
+  const handleAddDeal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await supabase.from("deals").insert([
+      {
+        title: newDeal.title,
+        platform: newDeal.platform,
+        deal_price: Number(newDeal.deal_price),
+        refund_amount: Number(newDeal.refund_amount),
+        deal_link: newDeal.deal_link,
+        is_active: true,
+      },
+    ]);
+    setNewDeal({
+      title: "",
+      platform: "Amazon",
+      deal_price: "",
+      refund_amount: "",
+      deal_link: "",
+    });
+    loadData();
+  };
+
+  const deleteDeal = async (id: string) => {
+    await supabase.from("deals").delete().eq("id", id);
+    loadData();
+  };
+
+  if (!authenticated) {
+    return (
+      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <form
+          onSubmit={handleLogin}
+          className="max-w-sm w-full bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-4 text-center"
+        >
+          <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center mx-auto">
+            <Lock className="w-5 h-5" />
+          </div>
+          <h1 className="text-lg font-bold text-slate-900">Admin Access</h1>
+          <input
+            type="password"
+            placeholder="Enter Admin PIN"
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            className="w-full p-3 rounded-xl border border-slate-200 text-center text-sm tracking-widest"
+          />
+          <button
+            type="submit"
+            className="w-full py-3 rounded-xl bg-slate-900 text-white text-sm font-semibold"
+          >
+            Unlock Dashboard
+          </button>
+        </form>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 py-8 px-4 flex justify-center">
+      <div className="w-full max-w-2xl bg-white rounded-3xl shadow-sm border border-slate-200 p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link href="/" className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200">
+              <ArrowLeft className="w-4 h-4 text-slate-700" />
+            </Link>
+            <h1 className="text-lg font-bold text-slate-900">Admin Panel</h1>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setTab("orders")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                tab === "orders"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Orders ({orders.length})
+            </button>
+            <button
+              onClick={() => setTab("deals")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${
+                tab === "deals"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              Deals ({deals.length})
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="py-10 flex justify-center">
+            <Loader2 className="w-6 h-6 animate-spin text-slate-700" />
+          </div>
+        ) : tab === "orders" ? (
+          <div className="space-y-3">
+            {orders.map((o) => (
+              <div
+                key={o.id}
+                className="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5 text-xs"
+              >
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      {o.buyer_name} ({o.buyer_phone})
+                    </p>
+                    <p className="text-slate-500">
+                      Order ID: <span className="font-mono text-slate-800">{o.order_id}</span>
+                    </p>
+                    <p className="text-slate-600">
+                      {o.deal_name} · <strong>₹{o.order_amount}</strong> · UPI:{" "}
+                      <span className="font-semibold text-indigo-700">{o.upi_id}</span>
+                    </p>
+                    {o.mediator_code && (
+                      <p className="text-[11px] text-amber-700">
+                        Mediator: {o.mediator_code}
+                      </p>
+                    )}
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full font-bold bg-indigo-100 text-indigo-700">
+                    {o.status}
+                  </span>
+                </div>
+
+                {/* Screenshot Links */}
+                <div className="flex gap-3 pt-1">
+                  {o.order_screenshot_url && (
+                    <a
+                      href={o.order_screenshot_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 underline flex items-center gap-1"
+                    >
+                      Order Proof <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                  {o.review_screenshot_url && (
+                    <a
+                      href={o.review_screenshot_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-emerald-600 underline flex items-center gap-1"
+                    >
+                      Review Proof <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+
+                {/* Quick Status Buttons */}
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-200">
+                  <button
+                    onClick={() => updateOrderStatus(o.id, "Approved")}
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-medium"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => updateOrderStatus(o.id, "Refund Paid")}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium flex items-center gap-1"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" /> Mark Refund Paid
+                  </button>
+                  <button
+                    onClick={() => updateOrderStatus(o.id, "Rejected")}
+                    className="px-3 py-1.5 rounded-lg bg-red-100 text-red-700 font-medium"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-5">
+            {/* Add New Deal Form */}
+            <form
+              onSubmit={handleAddDeal}
+              className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-xs"
+            >
+              <h3 className="font-bold text-slate-800">Post New Active Deal</h3>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  required
+                  placeholder="Product Name"
+                  value={newDeal.title}
+                  onChange={(e) => setNewDeal({ ...newDeal, title: e.target.value })}
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+                <input
+                  required
+                  placeholder="Platform (Amazon/Flipkart)"
+                  value={newDeal.platform}
+                  onChange={(e) =>
+                    setNewDeal({ ...newDeal, platform: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+                <input
+                  required
+                  type="number"
+                  placeholder="Order Price (₹)"
+                  value={newDeal.deal_price}
+                  onChange={(e) =>
+                    setNewDeal({ ...newDeal, deal_price: e.target.value })
+                  }
+                  className="p-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+                <input
+                  required
+                  type="number"
+                  placeholder="Refund Amount (₹)"
+                  value={newDeal.refund_amount}
+                  onChange={(e) =>
+setNewDeal({ ...newDeal, refund_amount: e.target.value })
+}
+className="p-2.5 rounded-xl border border-slate-200 bg-white"
+/>
+
+<input
+required
+type="url"
+placeholder="Product Buy Link (https://...)"
+value={newDeal.deal_link}
+onChange={(e) =>
+setNewDeal({ ...newDeal, deal_link: e.target.value })
+}
+className="w-full p-2.5 rounded-xl border border-slate-200 bg-white"
+/>
+
+ Publish Deal
+
+{/* Existing Deals List */}
+
+{deals.map((d) => (
+
+{d.title} ({d.platform})
+Price: ₹{d.deal_price} · Refund: ₹{d.refund_amount}
+<button
+onClick={() => deleteDeal(d.id)}
+className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+>
+
+
+
+))}
+
+
+)}
+
+
+);
+}
